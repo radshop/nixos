@@ -4,7 +4,7 @@
 # hardware-configuration.nix keeps only what nixos-generate-config owns:
 # "/", "/boot" and swap on nvme1n1 (WD SN850X 4TB, unencrypted).
 #
-#   md0        2x Samsung 870 QVO 2TB  -> mdadm RAID1 -> ext4 -> /mnt/raid (unencrypted, empty; to become LUKS backup target)
+#   md0        2x Samsung 870 QVO 2TB  -> mdadm RAID1 -> LUKS2 "backup" -> ext4 -> /mnt/backup
 #   nvme0n1p1  Samsung 990 PRO 4TB     -> LUKS2 "vms"  -> ext4 -> libvirt images (no mirror)
 #   sda1+sdb1  Samsung 870 QVO 4TB     -> mdadm RAID1 md1 -> LUKS2 "bulk" -> ext4 -> /mnt/bulk
 #
@@ -27,14 +27,16 @@
   environment.etc."crypttab".text = ''
     vms   UUID=0817a1f7-8f98-46dd-8fb7-a04c464686b7  /root/.luks/vms.key   luks,discard,nofail,no-read-workqueue,no-write-workqueue
     bulk  UUID=70e2bc6b-6dc3-4f68-84b2-ff3bb475a8af  /root/.luks/bulk.key  luks,discard,nofail
+    backup UUID=0eaaef0d-a39e-4b84-93a4-47423597912b /root/.luks/backup.key luks,discard,nofail
   '';
 
-  # ---- md0: old 2TB mirror -------------------------------------------------
-  # Emptied 2026-12-10 (coding/github/OneDrive moved to bulk). To be wiped,
-  # LUKS-encrypted and used as the VM-backup target.
-  fileSystems."/mnt/raid" = {
-    device = "/dev/disk/by-uuid/8596ae61-f8da-4ec7-be26-797262f556d0";
+  # ---- backup: md0, 2TB mirror ------------------------------------------
+  # Wiped (blkdiscard) and LUKS-encrypted 2026-12-10. Dedicated backup target
+  # (VM backups), on different physical disks from the VMs and from bulk.
+  fileSystems."/mnt/backup" = {
+    device = "/dev/mapper/backup";
     fsType = "ext4";
+    options = [ "nofail" ];
   };
 
   # ---- vms: 990 PRO --------------------------------------------------------

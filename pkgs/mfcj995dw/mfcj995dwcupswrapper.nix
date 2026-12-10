@@ -7,12 +7,21 @@ stdenv.mkDerivation rec {
   src = ./mfcj995dwpdrv-1.0.5-0.i386.deb;
 
   nativeBuildInputs = [ dpkg makeWrapper ];
+  buildInputs = [ perl ];
 
   unpackPhase = ''
     dpkg-deb -x $src $out
   '';
 
   installPhase = ''
+    # Fix permissions first - deb extracts with restrictive perms
+    chmod -R u+w $out
+
+    # Patch shebangs - Brother scripts use /usr/bin/perl which doesn't exist on NixOS
+    # Target ALL files that might contain perl shebangs
+    find $out -type f \( -name "*.pl" -o -name "filter*" -o -name "br*" \) -exec sed -i 's|#! */usr/bin/perl|#!${perl}/bin/perl|g' {} \; 2>/dev/null || true
+    find $out -type f -exec grep -l "^#!.*/usr/bin/perl" {} \; 2>/dev/null | xargs -r sed -i 's|#! */usr/bin/perl|#!${perl}/bin/perl|g' || true
+
     # Find the printer model directory
     PRINTER_MODEL="mfcj995dw"
     if [ ! -d "$out/opt/brother/Printers/$PRINTER_MODEL" ]; then
@@ -65,35 +74,23 @@ stdenv.mkDerivation rec {
 
     if [ -n "$FILTER_FILE" ]; then
       echo "Found filter file: $FILTER_FILE"
-      if [ -x "$FILTER_FILE" ]; then
-        echo "Filter is executable"
-        ln -sf "$FILTER_FILE" $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL
-        
-        # Wrap the filter
-        wrapProgram $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL \
-          --prefix PATH ":" ${lib.makeBinPath [ coreutils ghostscript gnugrep gnused which perl ]}
-      else
-        echo "Filter found but not executable, making it executable:"
-        chmod +x "$FILTER_FILE"
-        ln -sf "$FILTER_FILE" $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL
-        
-        # Wrap the filter
-        wrapProgram $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL \
-          --prefix PATH ":" ${lib.makeBinPath [ coreutils ghostscript gnugrep gnused which perl ]}
-      fi
+      chmod +x "$FILTER_FILE"
+
+      # Create a wrapper script that sets up PATH but preserves the original script's $0
+      # The original Perl script uses realpath($0) to find its data files
+      cat > $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL <<WRAPPER
+#!/bin/sh
+export PATH="${lib.makeBinPath [ coreutils ghostscript gnugrep gnused which perl ]}:\$PATH"
+exec "$FILTER_FILE" "\$@"
+WRAPPER
+      chmod +x $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL
+      echo "Created wrapper: $out/lib/cups/filter/brother_lpdwrapper_$PRINTER_MODEL"
     else
       echo "Warning: No filter file found!"
       find $BASEDIR -type f | grep -i "filter"
     fi
 
-    # Check for other executables and wrap them
-    for exe in $(find $BASEDIR -type f -executable); do
-      if [ -f "$exe" ] && [ "$exe" != "$FILTER_FILE" ]; then
-        echo "Wrapping executable: $exe"
-        wrapProgram "$exe" \
-          --prefix PATH ":" ${lib.makeBinPath [ coreutils ghostscript gnugrep gnused which perl ]}
-      fi
-    done
+    # DON'T wrap other executables - the Brother Perl scripts use $0 to find their path
 
     # Print what we've found for debugging
     echo "Finished installation phase. Contents of directories:"

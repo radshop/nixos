@@ -6,8 +6,7 @@ nix.gc = {
 					options = "--delete-older-than 100d";
 			};
 
-	# Auto system update
-	system.autoUpgrade = {
-				enable = true;
-	};
+	# system.autoUpgrade removed 2026-12-10: it was channel-based and failed
+	# nightly on these flake systems ("nixos-config not found"). Updates are
+	# done via ./rebuild-flake --full instead.
 }

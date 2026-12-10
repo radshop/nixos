@@ -4,7 +4,7 @@
 # hardware-configuration.nix keeps only what nixos-generate-config owns:
 # "/", "/boot" and swap on nvme1n1 (WD SN850X 4TB, unencrypted).
 #
-#   md0        2x Samsung 870 QVO 2TB  -> mdadm RAID1 -> ext4 -> /mnt/raid (unencrypted)
+#   md0        2x Samsung 870 QVO 2TB  -> mdadm RAID1 -> ext4 -> /mnt/raid (unencrypted, empty; to become LUKS backup target)
 #   nvme0n1p1  Samsung 990 PRO 4TB     -> LUKS2 "vms"  -> ext4 -> libvirt images (no mirror)
 #   sda1+sdb1  Samsung 870 QVO 4TB     -> mdadm RAID1 md1 -> LUKS2 "bulk" -> ext4 -> /mnt/bulk
 #
@@ -30,30 +30,11 @@
   '';
 
   # ---- md0: old 2TB mirror -------------------------------------------------
+  # Emptied 2026-12-10 (coding/github/OneDrive moved to bulk). To be wiped,
+  # LUKS-encrypted and used as the VM-backup target.
   fileSystems."/mnt/raid" = {
     device = "/dev/disk/by-uuid/8596ae61-f8da-4ec7-be26-797262f556d0";
     fsType = "ext4";
-  };
-
-  # NOTE: fsType "ext4" on these binds is ignored by mount (bind mounts take
-  # the source's fs). Left as-is so this move doesn't restart the mounts under
-  # the running OneDrive client; can become "none" on a quiet rebuild.
-  fileSystems."/home/miscguy/github" = {
-    device = "/mnt/raid/github";
-    fsType = "ext4";
-    options = [ "bind" ];
-  };
-
-  fileSystems."/home/miscguy/OneDrive" = {
-    device = "/mnt/raid/OneDrive";
-    fsType = "ext4";
-    options = [ "bind" ];
-  };
-
-  fileSystems."/home/miscguy/coding" = {
-    device = "/mnt/raid/coding";
-    fsType = "none";
-    options = [ "bind" ];
   };
 
   # ---- vms: 990 PRO --------------------------------------------------------
@@ -72,8 +53,28 @@
     options = [ "nofail" ];
   };
 
+  # Home-directory data lives here (moved from md0 2026-12-10; user may move
+  # coding/github/OneDrive back to md0 later).
   fileSystems."/home/miscguy/sync" = {
     device = "/mnt/bulk/sync";
+    fsType = "none";
+    options = [ "bind" "nofail" ];
+  };
+
+  fileSystems."/home/miscguy/coding" = {
+    device = "/mnt/bulk/coding";
+    fsType = "none";
+    options = [ "bind" "nofail" ];
+  };
+
+  fileSystems."/home/miscguy/github" = {
+    device = "/mnt/bulk/github";
+    fsType = "none";
+    options = [ "bind" "nofail" ];
+  };
+
+  fileSystems."/home/miscguy/OneDrive" = {
+    device = "/mnt/bulk/OneDrive";
     fsType = "none";
     options = [ "bind" "nofail" ];
   };

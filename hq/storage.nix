@@ -1,4 +1,4 @@
-{ ... }:
+{ lib, ... }:
 
 # All nixhq data storage beyond the install-time basics.
 # hardware-configuration.nix keeps only what nixos-generate-config owns:
@@ -20,6 +20,20 @@
   # ---- MD RAID -------------------------------------------------------------
   # Arrays assemble from their superblocks; this only sets monitoring mail.
   boot.swraid.mdadmConf = "MAILADDR root";
+
+  # ---- Swap ----------------------------------------------------------------
+  # nvme1n1p3 re-keyed with a fresh random key every boot, so swapped-out
+  # memory (passwords, keys) is unreadable once the machine is off.
+  # Overrides the plain by-uuid entry in hardware-configuration.nix; must use
+  # by-partuuid because the swap UUID/label are erased on each boot.
+  # Hibernation is already disabled (hq/configuration.nix), which this requires.
+  swapDevices = lib.mkForce [{
+    device = "/dev/disk/by-partuuid/aed9b9ed-a271-cc46-89cb-0126d84c03a6";
+    randomEncryption = {
+      enable = true;
+      allowDiscards = true;
+    };
+  }];
 
   # ---- LUKS ----------------------------------------------------------------
   # Unlocked in stage 2 by systemd-cryptsetup (not initrd), so the keyfiles

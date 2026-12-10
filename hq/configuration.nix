@@ -10,6 +10,7 @@ in
   imports =
     [ 
       ./hardware-configuration.nix
+      ./storage.nix
       #<home-manager/nixos>
       ../shared/locale.nix
       ../shared/services.nix

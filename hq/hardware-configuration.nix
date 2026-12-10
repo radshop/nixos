@@ -34,12 +34,6 @@
       options = [ "bind" ];
     };
 
-  fileSystems."/home/miscguy/sync" =
-    { device = "/mnt/raid/sync";
-      fsType = "ext4";
-      options = [ "bind" ];
-    };
-
   fileSystems."/home/miscguy/OneDrive" =
     { device = "/mnt/raid/OneDrive";
       fsType = "ext4";

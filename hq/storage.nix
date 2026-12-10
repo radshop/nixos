@@ -1,10 +1,12 @@
 { ... }:
 
-# Additional storage added 2026-12-09 (kept out of hardware-configuration.nix
-# so a regenerate doesn't clobber it).
+# All nixhq data storage beyond the install-time basics.
+# hardware-configuration.nix keeps only what nixos-generate-config owns:
+# "/", "/boot" and swap on nvme1n1 (WD SN850X 4TB, unencrypted).
 #
-#   nvme0n1p1  Samsung 990 PRO 4TB  -> LUKS2 "vms"  -> ext4 -> libvirt images (no mirror)
-#   sda1+sdb1  Samsung 870 QVO 4TB  -> mdadm RAID1 md1 -> LUKS2 "bulk" -> ext4 -> /mnt/bulk
+#   md0        2x Samsung 870 QVO 2TB  -> mdadm RAID1 -> ext4 -> /mnt/raid (unencrypted)
+#   nvme0n1p1  Samsung 990 PRO 4TB     -> LUKS2 "vms"  -> ext4 -> libvirt images (no mirror)
+#   sda1+sdb1  Samsung 870 QVO 4TB     -> mdadm RAID1 md1 -> LUKS2 "bulk" -> ext4 -> /mnt/bulk
 #
 # Encryption threat model: protects data on drives that are removed, RMA'd or
 # discarded. Keyfiles live on the (unencrypted) root disk in /root/.luks/ so the
@@ -13,11 +15,13 @@
 #
 # Keyfiles are NOT in this repo. If the root disk dies, they are gone: each LUKS
 # header also has a recovery passphrase slot (kept in the password manager).
-#
-# md0 (2x 870 QVO 2TB, /mnt/raid) still holds github + OneDrive; see
-# hardware-configuration.nix.
 
 {
+  # ---- MD RAID -------------------------------------------------------------
+  # Arrays assemble from their superblocks; this only sets monitoring mail.
+  boot.swraid.mdadmConf = "MAILADDR root";
+
+  # ---- LUKS ----------------------------------------------------------------
   # Unlocked in stage 2 by systemd-cryptsetup (not initrd), so the keyfiles
   # never get copied into the initrd on the unencrypted /boot ESP.
   environment.etc."crypttab".text = ''
@@ -25,6 +29,28 @@
     bulk  UUID=70e2bc6b-6dc3-4f68-84b2-ff3bb475a8af  /root/.luks/bulk.key  luks,discard,nofail
   '';
 
+  # ---- md0: old 2TB mirror -------------------------------------------------
+  fileSystems."/mnt/raid" = {
+    device = "/dev/disk/by-uuid/8596ae61-f8da-4ec7-be26-797262f556d0";
+    fsType = "ext4";
+  };
+
+  # NOTE: fsType "ext4" on these binds is ignored by mount (bind mounts take
+  # the source's fs). Left as-is so this move doesn't restart the mounts under
+  # the running OneDrive client; can become "none" on a quiet rebuild.
+  fileSystems."/home/miscguy/github" = {
+    device = "/mnt/raid/github";
+    fsType = "ext4";
+    options = [ "bind" ];
+  };
+
+  fileSystems."/home/miscguy/OneDrive" = {
+    device = "/mnt/raid/OneDrive";
+    fsType = "ext4";
+    options = [ "bind" ];
+  };
+
+  # ---- vms: 990 PRO --------------------------------------------------------
   # Fast unmirrored NVMe for VM disk images. Mounted directly at libvirt's
   # default pool path so existing domain XML paths keep working.
   fileSystems."/var/lib/libvirt/images" = {
@@ -33,7 +59,7 @@
     options = [ "noatime" "nofail" ];
   };
 
-  # Mirrored bulk storage.
+  # ---- bulk: new 4TB mirror ------------------------------------------------
   fileSystems."/mnt/bulk" = {
     device = "/dev/mapper/bulk";
     fsType = "ext4";

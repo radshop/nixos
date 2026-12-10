@@ -23,23 +23,6 @@
       fsType = "vfat";
     };
 
-  fileSystems."/mnt/raid" =
-    { device = "/dev/disk/by-uuid/8596ae61-f8da-4ec7-be26-797262f556d0";
-      fsType = "ext4";
-    };
-
-  fileSystems."/home/miscguy/github" =
-    { device = "/mnt/raid/github";
-      fsType = "ext4";
-      options = [ "bind" ];
-    };
-
-  fileSystems."/home/miscguy/OneDrive" =
-    { device = "/mnt/raid/OneDrive";
-      fsType = "ext4";
-      options = [ "bind" ];
-    };
-
   swapDevices =
     [ { device = "/dev/disk/by-uuid/4a1ba2e2-d3ef-4263-98e9-6456fd95887a"; }
     ];

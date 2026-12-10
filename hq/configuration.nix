@@ -11,6 +11,7 @@ in
     [ 
       ./hardware-configuration.nix
       ./storage.nix
+      ./vm-backup.nix
       #<home-manager/nixos>
       ../shared/locale.nix
       ../shared/services.nix

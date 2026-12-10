@@ -40,10 +40,8 @@
     options = [ "nofail" ];
   };
 
-  # TEMP: still on old raid until the /mnt/bulk/sync copy + Syncthing cutover
-  # is done. Switch to "/mnt/bulk/sync" then.
   fileSystems."/home/miscguy/sync" = {
-    device = "/mnt/raid/sync";
+    device = "/mnt/bulk/sync";
     fsType = "none";
     options = [ "bind" "nofail" ];
   };

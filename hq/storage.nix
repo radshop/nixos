@@ -50,6 +50,12 @@
     options = [ "bind" ];
   };
 
+  fileSystems."/home/miscguy/coding" = {
+    device = "/mnt/raid/coding";
+    fsType = "none";
+    options = [ "bind" ];
+  };
+
   # ---- vms: 990 PRO --------------------------------------------------------
   # Fast unmirrored NVMe for VM disk images. Mounted directly at libvirt's
   # default pool path so existing domain XML paths keep working.

@@ -30,6 +30,8 @@ in
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
+  # memtest86+ boot entry (added for 4x32GB RAM upgrade testing)
+  boot.loader.systemd-boot.memtest86.enable = true;
 
   networking.hostName = "nixhq"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
